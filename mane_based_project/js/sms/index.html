@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Send SMS via Twilio</title>
+  <style>
+    body { font-family: Arial, text-align: center; padding: 40px; }
+    input, textarea, button {
+      width: 300px; padding: 10px; margin: 10px;
+    }
+  </style>
+</head>
+<body>
+  <h2>📲 Send SMS via Twilio</h2>
+  <input type="text" id="to" placeholder="Phone Number (e.g., +91...)" required><br>
+  <textarea id="message" placeholder="Enter your message..." rows="4"></textarea><br>
+  <button onclick="sendSMS()">Send SMS</button>
+  <p id="status"></p>
+
+  <script>
+    async function sendSMS() {
+      const to = document.getElementById("to").value.trim();
+      const message = document.getElementById("message").value.trim();
+      const status = document.getElementById("status");
+
+      if (!to || !message) {
+        alert("Please enter both phone number and message.");
+        return;
+      }
+
+      status.textContent = "⏳ Sending SMS...";
+
+      try {
+        const res = await fetch('/send-sms', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ to, message })
+        });
+
+        const result = await res.text();
+        status.textContent = result;
+      } catch (err) {
+        console.error(err);
+        status.textContent = "❌ Failed to send SMS (fetch error).";
+      }
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>📸🎥 Capture & Email App</title>
+  <style>
+    body { font-family: sans-serif; text-align: center; padding: 20px; }
+    video, canvas, img, input, button { margin: 10px auto; display: block; max-width: 90%; }
+    button { padding: 10px 20px; font-size: 16px; }
+  </style>
+</head>
+<body>
+
+  <h2>📸 Capture Photo & 🎥 Record Video to Send via Email</h2>
+
+  <video id="preview" autoplay muted></video>
+  <canvas id="canvas" style="display:none;"></canvas>
+  <img id="photoPreview" style="display:none;" />
+
+  <input type="email" id="email" placeholder="Recipient Email" required />
+
+  <!-- Photo Controls -->
+  <button onclick="capturePhoto()">📷 Capture Photo</button>
+  <button onclick="sendPhoto()">📤 Send Photo</button>
+
+  <!-- Video Controls -->
+  <button id="startRec">▶️ Start Recording</button>
+  <button id="stopRec" disabled>⏹️ Stop Recording</button>
+  <button id="sendVideo" disabled>📤 Send Video</button>
+
+  <p id="status"></p>
+
+  <script>
+    const preview = document.getElementById('preview');
+    const canvas = document.getElementById('canvas');
+    const photoPreview = document.getElementById('photoPreview');
+    const emailInput = document.getElementById('email');
+    const status = document.getElementById('status');
+
+    const startRec = document.getElementById('startRec');
+    const stopRec = document.getElementById('stopRec');
+    const sendVideo = document.getElementById('sendVideo');
+
+    let mediaRecorder;
+    let recordedChunks = [];
+    let photoData = "";
+
+    // Start webcam
+    navigator.mediaDevices.getUserMedia({ video: true, audio: true }).then(stream => {
+      preview.srcObject = stream;
+
+      mediaRecorder = new MediaRecorder(stream);
+
+      mediaRecorder.ondataavailable = e => {
+        if (e.data.size > 0) recordedChunks.push(e.data);
+      };
+
+      mediaRecorder.onstop = () => {
+        sendVideo.disabled = false;
+        status.textContent = "✅ Video ready to send.";
+      };
+    });
+
+    // 📸 Capture Photo
+    function capturePhoto() {
+      canvas.width = preview.videoWidth;
+      canvas.height = preview.videoHeight;
+      canvas.getContext('2d').drawImage(preview, 0, 0);
+      photoData = canvas.toDataURL("image/png");
+      photoPreview.src = photoData;
+      photoPreview.style.display = "block";
+      status.textContent = "✅ Photo captured.";
+    }
+
+    // 📤 Send Photo
+    async function sendPhoto() {
+      const to = emailInput.value;
+      if (!to || !photoData) return alert("Email or photo missing!");
+      status.textContent = "📤 Sending photo...";
+      const res = await fetch("/send-photo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ to, image: photoData })
+      });
+      status.textContent = await res.text();
+    }
+
+    // ▶️ Start Recording
+    startRec.onclick = () => {
+      recordedChunks = [];
+      mediaRecorder.start();
+      startRec.disabled = true;
+      stopRec.disabled = false;
+      sendVideo.disabled = true;
+      status.textContent = "🔴 Recording...";
+    };
+
+    // ⏹️ Stop Recording
+    stopRec.onclick = () => {
+      mediaRecorder.stop();
+      startRec.disabled = false;
+      stopRec.disabled = true;
+    };
+
+    // 📤 Send Video
+    sendVideo.onclick = async () => {
+      const to = emailInput.value;
+      if (!to) return alert("Enter email address.");
+      const blob = new Blob(recordedChunks, { type: 'video/webm' });
+      const base64 = await blobToBase64(blob);
+      status.textContent = "📤 Sending video...";
+      const res = await fetch("/send-video", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ to, video: base64 })
+      });
+      status.textContent = await res.text();
+      sendVideo.disabled = true;
+    };
+
+    function blobToBase64(blob) {
+      return new Promise(resolve => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(reader.result);
+        reader.readAsDataURL(blob);
+      });
+    }
+  </script>
+
+</body>
+</html>
